@@ -1,72 +1,96 @@
-// Function that runs once the window is fully loaded
-window.onload = function() {
-    // Attempt to retrieve the API base URL from the local storage
-    var savedBaseUrl = localStorage.getItem('apiBaseUrl');
-    // If a base URL is found in local storage, load the posts
-    if (savedBaseUrl) {
-        document.getElementById('api-base-url').value = savedBaseUrl;
-        loadPosts();
-    }
+// -------------------
+// DOM elements
+// -------------------
+const apiBaseUrlInput = document.getElementById("api-base-url");
+const titleInput = document.getElementById("post-title");
+const contentInput = document.getElementById("post-content");
+const postContainer = document.getElementById("post-container");
+
+// -------------------
+// Display posts in the page
+// -------------------
+function displayPosts(posts) {
+    postContainer.innerHTML = ""; // Clear container
+    posts.forEach(post => {
+        const postDiv = document.createElement("div");
+        postDiv.className = "post";
+        postDiv.innerHTML = `
+            <h3>${post.title}</h3>
+            <p>${post.content}</p>
+            <button onclick="deletePost(${post.id})">Delete</button>
+        `;
+        postContainer.appendChild(postDiv);
+    });
 }
 
-// Function to fetch all the posts from the API and display them on the page
+// -------------------
+// GET all posts
+// -------------------
 function loadPosts() {
-    // Retrieve the base URL from the input field and save it to local storage
-    var baseUrl = document.getElementById('api-base-url').value;
-    localStorage.setItem('apiBaseUrl', baseUrl);
-
-    // Use the Fetch API to send a GET request to the /posts endpoint
-    fetch(baseUrl + '/posts')
-        .then(response => response.json())  // Parse the JSON data from the response
-        .then(data => {  // Once the data is ready, we can use it
-            // Clear out the post container first
-            const postContainer = document.getElementById('post-container');
-            postContainer.innerHTML = '';
-
-            // For each post in the response, create a new post element and add it to the page
-            data.forEach(post => {
-                const postDiv = document.createElement('div');
-                postDiv.className = 'post';
-                postDiv.innerHTML = `<h2>${post.title}</h2><p>${post.content}</p>
-                <button onclick="deletePost(${post.id})">Delete</button>`;
-                postContainer.appendChild(postDiv);
-            });
-        })
-        .catch(error => console.error('Error:', error));  // If an error occurs, log it to the console
+    const baseUrl = apiBaseUrlInput.value;
+    fetch(`${baseUrl}/posts`)
+        .then(res => res.json())
+        .then(data => displayPosts(data))
+        .catch(err => console.error("Error loading posts:", err));
 }
 
-// Function to send a POST request to the API to add a new post
+// -------------------
+// POST a new post
+// -------------------
 function addPost() {
-    // Retrieve the values from the input fields
-    var baseUrl = document.getElementById('api-base-url').value;
-    var postTitle = document.getElementById('post-title').value;
-    var postContent = document.getElementById('post-content').value;
+    const baseUrl = apiBaseUrlInput.value;
+    const title = titleInput.value.trim();
+    const content = contentInput.value.trim();
 
-    // Use the Fetch API to send a POST request to the /posts endpoint
-    fetch(baseUrl + '/posts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: postTitle, content: postContent })
+    if (!title || !content) {
+        alert("Both title and content are required!");
+        return;
+    }
+
+    fetch(`${baseUrl}/posts`, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ title, content })
     })
-    .then(response => response.json())  // Parse the JSON data from the response
-    .then(post => {
-        console.log('Post added:', post);
-        loadPosts(); // Reload the posts after adding a new one
+    .then(res => {
+        if (!res.ok) return res.json().then(err => { throw err; });
+        return res.json();
     })
-    .catch(error => console.error('Error:', error));  // If an error occurs, log it to the console
+    .then(newPost => {
+        loadPosts(); // refresh posts
+        titleInput.value = "";
+        contentInput.value = "";
+    })
+    .catch(err => {
+        alert("Error: " + (err.error || "Unknown error"));
+    });
 }
 
-// Function to send a DELETE request to the API to delete a post
+// -------------------
+// DELETE a post by ID
+// -------------------
 function deletePost(postId) {
-    var baseUrl = document.getElementById('api-base-url').value;
+    const baseUrl = apiBaseUrlInput.value;
 
-    // Use the Fetch API to send a DELETE request to the specific post's endpoint
-    fetch(baseUrl + '/posts/' + postId, {
-        method: 'DELETE'
+    fetch(`${baseUrl}/posts/${postId}`, {
+        method: "DELETE"
     })
-    .then(response => {
-        console.log('Post deleted:', postId);
-        loadPosts(); // Reload the posts after deleting one
+    .then(res => {
+        if (!res.ok) return res.json().then(err => { throw err; });
+        return res.json();
     })
-    .catch(error => console.error('Error:', error));  // If an error occurs, log it to the console
+    .then(data => {
+        alert(data.message); // Optional: show confirmation
+        loadPosts(); // refresh posts
+    })
+    .catch(err => {
+        alert("Error: " + (err.error || "Unknown error"));
+    });
 }
+
+// -------------------
+// Auto-load posts on page load
+// -------------------
+window.addEventListener("load", loadPosts);
